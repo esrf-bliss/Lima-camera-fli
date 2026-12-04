@@ -112,12 +112,11 @@ This is a python code example for a simple test:
 
 .. code-block:: python
 
-  from Lima import FLI
-  from lima import Core
+  from lima import core, fli
 
-  cam = Andor.Camera('/dev/fliusb0')
-  hwint = Andor.Interface(cam)
-  ct = Core.CtControl(hwint)
+  cam = fli.Camera('/dev/fliusb0')
+  hwint = fli.Interface(cam)
+  ct = core.CtControl(hwint)
 
   acq = ct.acquisition()
 
@@ -128,8 +127,8 @@ This is a python code example for a simple test:
   pars.directory='/buffer/lcb18012/opisg/test_lima'
   pars.prefix='test1_'
   pars.suffix='.edf'
-  pars.fileFormat=Core.CtSaving.EDF
-  pars.savingMode=Core.CtSaving.AutoFrame
+  pars.fileFormat=core.CtSaving.EDF
+  pars.savingMode=core.CtSaving.AutoFrame
   saving.setParameters(pars)
 
   # set accumulation mode
