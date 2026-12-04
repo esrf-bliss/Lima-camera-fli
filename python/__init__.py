@@ -19,6 +19,6 @@
 # You should have received a copy of the GNU General Public License
 # along with this program; if not, see <http://www.gnu.org/licenses/>.
 ############################################################################
-from Lima import Core
-from limafli import Fli as _F
+from lima import core
+from lima.limafli import Fli as _F
 globals().update(_F.__dict__)

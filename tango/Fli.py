@@ -39,171 +39,126 @@
 #         (c) - Bliss - ESRF
 #=============================================================================
 #
-import PyTango
-from Lima import Core
-from Lima import Fli as FliAcq
-from Lima.Server import AttrHelper
+from tango import AttrWriteType, DevState
+from tango.server import Device, attribute, command, device_property
+
+from lima import core
+from lima import fli as FliAcq
+from lima.server import AttrHelper
+
+_ExtTriggerLevel = {"LOW": 0, "HIGH": 1}
 
 
-class Fli(PyTango.Device_4Impl):
-
-    Core.DEB_CLASS(Core.DebModApplication, 'LimaCCDs')
-
-
-#------------------------------------------------------------------
-#    Device constructor
-#------------------------------------------------------------------
-    def __init__(self,*args) :
-        PyTango.Device_4Impl.__init__(self,*args)
-        
-        self.__ExtTriggerLevel = {'LOW':0,
-                                  'HIGH':1}       
-        
-        self.__Attribute2FunctionBase = {
-            'temperature_sp': 'TemperatureSP',
-            'temperature_ccd': 'TemperatureCCD',
-            'temperature_base': 'TemperatureBase',
-        }
-        
-        self.init_device()
+def _iface(self):
+    return _FliInterface
 
 
-#------------------------------------------------------------------
-#    Device destructor
-#------------------------------------------------------------------
-    def delete_device(self):
-        pass
+class Fli(Device):
+    core.DEB_CLASS(core.DebModule.DebModApplication, "LimaCCDs")
 
-#------------------------------------------------------------------
-#    Device initialization
-#------------------------------------------------------------------
-    @Core.DEB_MEMBER_FUNCT
+    # used by getAttrStringValueList
+    __ExtTriggerLevel = _ExtTriggerLevel
+
+    # ------------------------------------------------------------------
+    #    Device properties
+    # ------------------------------------------------------------------
+    camera_path = device_property(dtype=str, doc="Camera device path")
+    temperature_sp = device_property(dtype=float, doc="Temperature set point in Celsius")
+    ext_trigger_level = device_property(
+        dtype=str, doc='level of external trigger input ("LOW"/"HIGH")'
+    )
+
+    @core.DEB_MEMBER_FUNCT
     def init_device(self):
-        self.set_state(PyTango.DevState.ON)
-        self.get_device_properties(self.get_device_class())
-
+        Device.init_device(self)
+        self.set_state(DevState.ON)
         if self.temperature_sp:
             _FliInterface.setTemperatureSP(self.temperature_sp)
-
         if self.ext_trigger_level:
-            _FliInterface.setExtTriggerLevel(self.__ExtTriggerLevel[self.ext_trigger_level])
+            _FliInterface.setExtTriggerLevel(
+                _ExtTriggerLevel[self.ext_trigger_level.upper()]
+            )
 
-#------------------------------------------------------------------
-#    getAttrStringValueList command:
-#
-#    Description: return a list of authorized values if any
-#    argout: DevVarStringArray   
-#------------------------------------------------------------------
-    @Core.DEB_MEMBER_FUNCT
+    @command(dtype_in=str, dtype_out=(str,))
+    @core.DEB_MEMBER_FUNCT
     def getAttrStringValueList(self, attr_name):
-        #use AttrHelper
         return AttrHelper.get_attr_string_value_list(self, attr_name)
-#==================================================================
-#
-#    Fli read/write attribute methods
-#
-#==================================================================
-    def __getattr__(self,name) :
-        #use AttrHelper
-        return AttrHelper.get_attr_4u(self,name,_FliInterface)
+
+    # ------------------------------------------------------------------
+    #    Attributes
+    # ------------------------------------------------------------------
+    _cooler_power_fget, _ = AttrHelper.make_fget_fset("cooler_power", _iface)
+    cooler_power = attribute(
+        dtype=float,
+        access=AttrWriteType.READ,
+        unit="%",
+        format="%1f",
+        doc="cooler power (%)",
+        fget=_cooler_power_fget,
+    )
+
+    _ext_trigger_level_fget, _ext_trigger_level_fset = AttrHelper.make_fget_fset(
+        "ext_trigger_level", _iface, enum=_ExtTriggerLevel
+    )
+    ext_trigger_level_attr = attribute(
+        name="ext_trigger_level",
+        dtype=str,
+        access=AttrWriteType.READ_WRITE,
+        unit="N/A",
+        doc="external trigger input level, see manual for usage LOW or HIGH",
+        fget=_ext_trigger_level_fget,
+        fset=_ext_trigger_level_fset,
+    )
+
+    # temperatures: SP/CCD suffixes are not title-cased, so explicit accessors
+    temperature_sp_attr = attribute(
+        name="temperature_sp",
+        dtype=float,
+        access=AttrWriteType.READ_WRITE,
+        unit="C",
+        format="%1f",
+        doc="temperature set-point (C)",
+        fget=lambda self: _FliInterface.getTemperatureSP(),
+        fset=lambda self, value: _FliInterface.setTemperatureSP(value),
+    )
+
+    temperature_ccd = attribute(
+        dtype=float,
+        access=AttrWriteType.READ,
+        unit="C",
+        format="%1f",
+        doc="sensor temperature (C)",
+        fget=lambda self: _FliInterface.getTemperatureCCD(),
+    )
+
+    temperature_base = attribute(
+        dtype=float,
+        access=AttrWriteType.READ,
+        unit="C",
+        format="%1f",
+        doc="base (external) temperature (C)",
+        fget=lambda self: _FliInterface.getTemperatureBase(),
+    )
 
 
-#==================================================================
-#
-#    FliClass class definition
-#
-#==================================================================
-class FliClass(PyTango.DeviceClass):
-
-    class_property_list = {}
-
-    device_property_list = {
-        # define one and only one of the following 4 properties:
-        'camera_path':
-        [PyTango.DevString,
-         "Camera device path", []],
-        'temperature_sp':
-        [PyTango.DevDouble,
-         'Temperature set point in Celsius', []],
-        'ext_trigger_level':
-        [PyTango.DevString,
-         'level of external trigger input ("LOW"/"HIGH")', []],                 
-    }
-
-    cmd_list = {
-        'getAttrStringValueList':
-        [[PyTango.DevString, "Attribute name"],
-         [PyTango.DevVarStringArray, "Authorized String value list"]],
-    }
-
-    attr_list = {
-        'cooler_power':
-        [[PyTango.DevDouble,
-          PyTango.SCALAR,
-          PyTango.READ],
-         {
-             'unit': '%',
-             'format': '%1f',
-             'description': 'cooler power (%)',
-         }],
-        'ext_trigger_level':
-        [[PyTango.DevString,
-          PyTango.SCALAR,
-          PyTango.READ_WRITE],
-         {
-             'unit': 'N/A',
-             'format': '',
-             'description': 'external trigger input level, see manual for usage LOW or HIGH',
-         }],
-        'temperature_sp':
-        [[PyTango.DevDouble,
-          PyTango.SCALAR,
-          PyTango.READ_WRITE],
-         {
-             'unit': 'C',
-             'format': '%1f',
-             'description': 'temperature set-point (C)',
-         }],
-        'temperature_ccd':
-        [[PyTango.DevDouble,
-          PyTango.SCALAR,
-          PyTango.READ],
-         {
-             'unit': 'C',
-             'format': '%1f',
-             'description': 'sensor temperature (C)',
-         }],
-        'temperature_base':
-        [[PyTango.DevDouble,
-          PyTango.SCALAR,
-          PyTango.READ],
-         {
-             'unit': 'C',
-             'format': '%1f',
-             'description': 'base (external) temperature (C)',
-         }],       
-    }
-
-    def __init__(self,name) :
-        PyTango.DeviceClass.__init__(self,name)
-        self.set_type(name)
-
-#----------------------------------------------------------------------------
+# ----------------------------------------------------------------------------
 # Plugins
-#----------------------------------------------------------------------------
+# ----------------------------------------------------------------------------
 _FliCam = None
 _FliInterface = None
 
-def get_control(camera_path='/dev/fliusb0',**keys) :
+
+def get_control(camera_path="/dev/fliusb0", **keys):
     global _FliCam
     global _FliInterface
 
-    print ("FLI camera path: ", camera_path)
+    print("FLI camera path: ", camera_path)
 
     if _FliCam is None:
         _FliCam = FliAcq.Camera(camera_path)
         _FliInterface = FliAcq.Interface(_FliCam)
-    return Core.CtControl(_FliInterface)
+    return core.CtControl(_FliInterface)
+
 
 def get_tango_specific_class_n_device():
-    return FliClass,Fli
+    return Fli.TangoClassClass, Fli
