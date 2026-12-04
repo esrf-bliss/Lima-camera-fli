@@ -27,6 +27,9 @@ build-noarch:
     - conda mambabuild ./conda/tango --prefix-length=80 --output-folder=dist/ -c conda-forge --channel=http://bcu-ci.esrf.fr/stable
   dependencies:
     - build-linux
+  tags:
+    - conda
+    - linux
 
 deploy-devel:
   stage: deploy
