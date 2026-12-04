@@ -10,9 +10,7 @@ Introduction
 FLI supplies cameras to more than 50 countries for life science imaging, veterinary radiology, astronomy, forensics, transmission electron microscopy, and a wide range of other applications. Our on-site staff includes a talented group of mechanical, electrical, and software engineers.
 FLI provides a two Software Development Tool (SDK) for both Windows and Linux.
 
-The Lima module as been tested only with this cameras models:
-  - IKon-M and IKon-L (USB interface, Linux OS debian 6)
-  - IKon-L (USB interface, Windows XP - 32bits)
+This plugin supports FLI cameras (e.g. Microline) on Linux, through the FLI SDK (libfli) over USB.
 
 Prerequisites
 `````````````
@@ -36,69 +34,53 @@ Implementing a new plugin for new detector is driven by the LIMA framework but t
 Camera initialisation
 ......................
 
-The camera will be initialized within the :cpp:class:`AndorCamera` object. The AndorCamera contructor sets the camera with default parameters for Preampifier-Gain, VerticalShiftSpeed and the ADC/HorizontalSpeed.
+The camera is initialized by the :cpp:class:`Fli::Camera` object, built with the camera device path
+(e.g. ``/dev/fliusb0``). The constructor opens the camera on USB, reads its model, serial number, revisions,
+pixel size and array area, then applies a default configuration: binning 1x1, full image area, 16-bit
+image depth, shutter closed and normal (light) frame type.
 
-These parameters are optimized for the faster mode, which means the maximum gain, the "fasten recommended" VSSpeed (i.e as returned
-by GetFastestRecommendedVSSpeed() SDK function call) and the ADC with the faster Horizontal speed.
+Some camera specific methods are available:
 
-All the parameters can be set and get using the corresponding methods, the default values (max speeds and gain)
-can be applied with -1 as passed value:
+ set/getTemperatureSP(): temperature set-point (Celsius)
 
- set/getPGain()
+ getTemperatureCCD(), getTemperatureBase(): sensor and base (external) temperatures
 
- set/getVsSpeed()
+ getCoolerPower(): cooler power (%)
 
- set/getADCSpeed()
-
-Some other methods are available but they can not be supported depending on which camera model you are using:
-
- set/getHighCapacity()
-
- set/getFanMode()
-
- set/getBaselineClamp()
-
-The above parameters, only support enumerate type for values.
+ set/getExtTriggerLevel(): external trigger input level, 0 (LOW) or 1 (HIGH)
 
 Std capabilites
 ................
 
 This plugin has been implemented in respect of the mandatory capabilites but with some limitations which
-are due to the camera and SDK features.  We only provide here extra information for a better understanding
-of the capabilities for Andor cameras.
+are due to the camera and SDK features.
 
 * HwDetInfo
 
-  getCurrImageType/getDefImageType(): the methods call the  SDK GetBitDepth() function to resolve the image
-  data type. The bit-depth correspond to the AD channel dynamic range which depends on the selected ADC channel.
-  By experience and with IKon detectors we only have Bpp16 of dynamic range, but the methods can return Bpp8 and Bpp32
-  as well.
+  getCurrImageType/getDefImageType(): the default image type is Bpp16.
 
-  setCurrImageType(): this method do not change the image type which is fixed to 16bpp.
+  setCurrImageType(): Bpp8 and Bpp16 are supported.
 
 * HwSync
 
-  get/setTrigMode(): the only supported mode are IntTrig, ExtTrigSingle, ExtGate and IntTrigMult
-
-
+  get/setTrigMode(): the supported modes are IntTrig, IntTrigMult and ExtTrigMult.
 
 Optional capabilites
 ........................
-In addition to the standard capabilities, we make the choice to implement some optional capabilities which
-are supported by the SDK and the I-Kon cameras. A Shutter control, a hardware ROI and a hardware Binning are available.
+
+In addition to the standard capabilities, a shutter control, a hardware ROI and a hardware binning are available.
 
 * HwShutter
 
-  setMode(): only ShutterAuto and ShutterManual modes are supported
+  setMode(): only ShutterAutoFrame and ShutterManual modes are supported.
 
 * HwRoi
 
-  There is no restriction for the ROI setting
+  There is no restriction for the ROI setting.
 
 * HwBin
 
-  There is no restriction for the Binning but the maximum binning is given by the SDK function GetMaximumBinning() which depends
-  on the camera model
+  The maximum binning is 16x16.
 
 Configuration
 `````````````
