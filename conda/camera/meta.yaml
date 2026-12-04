@@ -18,22 +18,22 @@ build:
 requirements:
   host:
     - python {{ python }}
-    - sip 4.19* 
-    - lima-core >=1.9.20
+    - lima-sip6 13
+    - lima-core 1.11*
     - fli-sdk 1.104
   build:
     - cmake
     - ninja
     - {{ compiler('cxx') }}
   run:
-    - python {{ python }}
-    - {{ pin_compatible('sip', min_pin='x.x.x', max_pin='x') }} 
+    - python
+    - {{ pin_compatible('lima-sip6', min_pin='x.x.x', max_pin='x') }}
     - {{ pin_compatible('lima-core', max_pin='x.x') }}
     - fli-sdk 1.104
 
 test:
   imports:
-    - Lima.Fli
+    - lima.fli
 
 about:
   home: https://github.com/esrf-bliss/Lima
